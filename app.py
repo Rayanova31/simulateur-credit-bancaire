@@ -2,34 +2,43 @@ import gradio as gr
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-# 1. Entraînement du modèle
+# 1. chargement des donnés
 url = "https://raw.githubusercontent.com/stedy/Machine-Learning-with-R-datasets/master/credit.csv"
 df = pd.read_csv(url)
+
+#séparation des features (X) et de la cible (y)
 X = df.drop(columns=['default'])
 y = df['default']
-modele = RandomForestClassifier(random_state=42)
-modele.fit(X, y)
 
-#1.1 Trier les variables pour pouvoir les identifier
+#identification automatique des colonnes catégorielle et numéroter
 colonnes_categorielles = X.select_dtypes(include=['object']).columns.tolist()
 colonnes_numeriques = X.select_dtypes(exclude=['object']).columns.tolist()
 
-# 1.2. Création du Preprocessor (La bonne pratique en entreprise)
+# 2. Création du Preprocessor
 # Il va appliquer le One-Hot Encoding sur le texte et normaliser les nombres
 preprocessor = ColumnTransformer(
     transformers=[
         ('num', StandardScaler(), colonnes_numeriques),
         ('cat', OneHotEncoder(handle_unknown='ignore'), colonnes_categorielles)
     ])
+#création du Pipeline complet
+modele_pipeline = Pipeline(steps=[
+    ('preprocessor', preprocessor ),
+    ('classifier', RandomForestClassifier(random_state=42))
+])
+
+modele_pipeline.fit(X,y)
+
 # 2. Création de la fonction  métier (ce que fait le bouton)
-def predire_risque(age, montant, duree):
+def predire_risque(*valeurs):
     # On met en forme les données reçues de l'interface
-    donnees_client = pd.DataFrame([[age, montant, duree]], columns=['age', 'amount', 'months_loan_duration'])
+    donnees_client = pd.DataFrame([valeurs], columns=X.columns)
 
     # Le modèle prédit (0 = 1er élément de la liste des prédictions)
-    prediction = modele.predict(donnees_client)[0]
+    prediction = modele_pipeline.predict(donnees_client)[0]
 
     if prediction == 1:
         return "✅ Risque Faible : Profil validé. Crédit Accordé !"
